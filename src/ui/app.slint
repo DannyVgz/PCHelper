@@ -1,0 +1,606 @@
+import { Theme } from "theme.slint";
+import { IconButton, SettingsButton, MinimizeButton, ExitButton, PageNavIcons } from "components.slint";
+import { StoragePage, DriveItem, DriveEntryItem } from "storage_page.slint";
+import { PerformancePage, ProcessItem } from "performance_page.slint";
+import { AppUsagePage, AppUsageItem } from "app_usage_page.slint";
+import { NetworkPage } from "network_page.slint";
+import { DevicePage } from "device_page.slint";
+import { SystemInfoPage } from "system_info_page.slint";
+import { NotificationsPage, NotificationRowItem } from "notifications_page.slint";
+import { MusicPage } from "music_page.slint";
+import { TabsPage, TabCardItem } from "tabs_page.slint";
+import { SettingsPage, PageConfigItem } from "settings_page.slint";
+
+export { DriveItem, DriveEntryItem, ProcessItem, AppUsageItem, PageConfigItem, NotificationRowItem, TabCardItem }
+
+export component AppWindow inherits Window {
+    in-out property <[int]> active-page-indices: [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    in-out property <[string]> active-page-labels: ["Storage", "Performance", "App Usage", "Network", "Device Status", "System Info", "Notifications", "Music", "Open Apps"];
+    in-out property <int> active-slot: 0;
+    out property <int> current-page: root.active-page-indices.length > 0
+        ? root.active-page-indices[Math.mod(root.active-slot, root.active-page-indices.length)]
+        : 0;
+
+    in-out property <bool> settings-open: false;
+    in-out property <bool> is-compact: false;
+    in-out property <bool> is-always-on-top: true;
+    in-out property <bool> click-through: false;
+    in-out property <bool> auto-rotate: true;
+    in-out property <bool> pause-on-hover: true;
+    in-out property <int> rotation-interval-secs: 8;
+    in-out property <float> card-opacity: 0.82;
+    in-out property <string> theme-id: "translucent_dark";
+    in property <string> theme-label: "Translucent Dark";
+    in-out property <int> low-disk-threshold: 15;
+    in-out property <int> refresh-interval-ms: 2000;
+    in-out property <int> idle-timeout-secs: 300;
+    in-out property <bool> start-with-os: false;
+    in-out property <bool> ping-enabled: false;
+    in-out property <string> ping-host: "1.1.1.1";
+    in-out property <bool> is-hovered: false;
+    in property <[PageConfigItem]> page-configs: [];
+
+    // Storage live bindings
+    in property <[DriveItem]> drives: [];
+    in property <string> disk-activity: "Read 0 B/s  |  Write 0 B/s";
+    in-out property <string> expanded-drive: "";
+    in property <[DriveEntryItem]> expanded-entries: [];
+
+    // Performance live bindings
+    in property <string> cpu-label: "0.0%";
+    in property <[float]> per-core: [];
+    in property <string> ram-label: "0 / 0 GB";
+    in property <float> ram-percent: 0.0;
+    in property <string> gpu-label: "N/A";
+    in property <string> temp-label: "";
+    in property <string> fps-label: "-- FPS";
+    in property <[ProcessItem]> top-cpu: [];
+    in property <[ProcessItem]> top-ram: [];
+
+    // App usage live bindings
+    in property <[AppUsageItem]> today-apps: [];
+    in property <[AppUsageItem]> week-apps: [];
+
+    // Network live bindings
+    in property <string> download-label: "0 B/s";
+    in property <string> upload-label: "0 B/s";
+    in property <[float]> net-history: [];
+    in property <string> ping-label: "Ping: Off";
+
+    // Device live bindings
+    in property <string> uptime-label: "0m";
+    in property <string> last-boot-label: "Unknown";
+    in property <bool> has-battery: false;
+    in property <float> battery-percent: 0.0;
+    in property <string> battery-label: "0%";
+    in property <string> battery-detail: "";
+
+    // System Info live bindings
+    in property <string> sys-model: "Unknown";
+    in property <string> sys-os: "Unknown";
+    in property <string> sys-cpu-name: "Unknown";
+    in property <string> sys-cpu-detail: "";
+    in property <string> sys-ram-detail: "";
+    in property <string> sys-gpu-detail: "N/A";
+    in property <string> sys-arch-host: "";
+
+    // Notifications live bindings
+    in property <int> notif-count: 0;
+    in property <[NotificationRowItem]> notif-items: [];
+    in property <string> notif-status-note: "";
+
+    // Music live bindings
+    in property <[string]> music-sources: ["Auto"];
+    in property <string> music-selected-source: "Auto";
+    in property <string> music-title: "Nothing playing";
+    in property <string> music-artist: "Play Spotify, browser audio, or a local file";
+    in property <string> music-source-label: "None";
+    in property <bool> music-is-playing: false;
+    in property <bool> music-has-session: false;
+
+    // Tab Manager live bindings
+    in property <[TabCardItem]> tab-cards: [];
+
+    callback drag-window(length, length);
+    callback drag-ended();
+    callback minimize-window();
+    callback exit-app();
+    callback settings-toggled(bool);
+    callback toggle-drive(string);
+    callback open-drive-entry(string, string, bool);
+    callback music-select-source(string);
+    callback music-previous();
+    callback music-play-pause();
+    callback music-next();
+    callback open-tab-slot(int);
+    callback close-open-app(int);
+    callback reorder-tab(int, int);
+    callback end-task(int);
+    callback clear-notifications();
+    callback auto-rotate-changed(bool);
+    callback rotation-interval-changed(int);
+    callback pause-on-hover-changed(bool);
+    callback always-on-top-changed(bool);
+    callback click-through-changed(bool);
+    callback card-opacity-changed(float);
+    callback theme-selected(string);
+    callback low-disk-threshold-changed(int);
+    callback refresh-interval-changed(int);
+    callback idle-timeout-changed(int);
+    callback start-with-os-changed(bool);
+    callback ping-enabled-changed(bool);
+    callback ping-host-changed(string);
+    callback toggle-page(int);
+    callback move-page(int, int);
+
+    width: root.is-compact ? 260px : 360px;
+    height: root.is-compact ? 34px : 220px;
+    no-frame: true;
+    background: transparent;
+    always-on-top: root.is-always-on-top;
+    title: "PCHelper";
+    icon: @image-url("../../assets/icons/widget-icon-64.png");
+
+    function compact-tag() -> string {
+        if root.current-page == 0 { return "DSK"; }
+        if root.current-page == 1 { return "CPU"; }
+        if root.current-page == 2 { return "APP"; }
+        if root.current-page == 3 { return "NET"; }
+        if root.current-page == 4 { return "DEV"; }
+        if root.current-page == 5 { return "SYS"; }
+        if root.current-page == 6 { return "NTF"; }
+        if root.current-page == 7 { return "MUS"; }
+        return "TAB";
+    }
+
+    function compact-summary() -> string {
+        if root.current-page == 0 {
+            if root.drives.length > 0 {
+                return root.drives[0].name + " " + Math.round(root.drives[0].percent * 100) + "%  |  " + root.disk-activity;
+            }
+            return root.disk-activity;
+        }
+        if root.current-page == 1 {
+            return root.cpu-label + "  |  RAM " + root.ram-label + "  |  " + root.fps-label;
+        }
+        if root.current-page == 2 {
+            if root.today-apps.length > 0 {
+                return root.today-apps[0].name + " (" + root.today-apps[0].duration-label + ")";
+            }
+            return "No active app yet";
+        }
+        if root.current-page == 3 {
+            return "↓ " + root.download-label + "  ↑ " + root.upload-label;
+        }
+        if root.current-page == 4 {
+            if root.has-battery {
+                return "Up " + root.uptime-label + "  |  Bat " + root.battery-label;
+            }
+            return "Up " + root.uptime-label;
+        }
+        if root.current-page == 5 {
+            return root.sys-cpu-name;
+        }
+        if root.current-page == 6 {
+            return root.notif-count + " notifications";
+        }
+        if root.current-page == 7 {
+            return root.music-has-session ? (root.music-title + " (" + root.music-source-label + ")") : "Nothing playing";
+        }
+        return root.tab-cards.length + " open apps";
+    }
+
+    function resolved-card-bg() -> color {
+        if root.theme-id == "solid_slate" { return #1e293b; }
+        if root.theme-id == "solid_obsidian" { return #09090b; }
+        if root.theme-id == "solid_midnight" { return #0f172a; }
+        if root.theme-id == "solid_forest" { return #0d1f1a; }
+        if root.theme-id == "solid_burgundy" { return #231118; }
+        return Theme.card-base.with-alpha(root.card-opacity);
+    }
+
+    function page-title(idx: int) -> string {
+        if idx == 0 { return "STORAGE"; }
+        if idx == 1 { return "PERFORMANCE"; }
+        if idx == 2 { return "APP USAGE"; }
+        if idx == 3 { return "NETWORK"; }
+        if idx == 4 { return "DEVICE STATUS"; }
+        if idx == 5 { return "SYSTEM INFO"; }
+        if idx == 6 { return "NOTIFICATIONS"; }
+        if idx == 7 { return "MUSIC"; }
+        return "OPEN APPS";
+    }
+
+    function next-page() {
+        if root.active-page-indices.length > 0 {
+            root.active-slot = Math.mod(root.active-slot + 1, root.active-page-indices.length);
+        }
+    }
+
+    function prev-page() {
+        if root.active-page-indices.length > 0 {
+            root.active-slot = Math.mod(
+                root.active-slot + root.active-page-indices.length - 1,
+                root.active-page-indices.length
+            );
+        }
+    }
+
+    auto-rotate-timer := Timer {
+        interval: root.rotation-interval-secs * 1s;
+        running: root.auto-rotate
+            && !root.settings-open
+            && !(root.pause-on-hover && root.is-hovered)
+            && root.rotation-interval-secs > 0
+            && root.active-page-indices.length > 1;
+        triggered => {
+            root.next-page();
+        }
+    }
+
+    // Outer transparent container so subtle drop shadow sits inside window bounds
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: transparent;
+
+        hover-tracker := TouchArea {
+            changed has-hover => {
+                root.is-hovered = self.has-hover;
+            }
+        }
+
+        card := Rectangle {
+            x: root.is-compact ? 2px : 4px;
+            y: root.is-compact ? 0px : 4px;
+            width: root.is-compact ? (parent.width - 4px) : (parent.width - 8px);
+            height: root.is-compact ? (parent.height - 2px) : (parent.height - 8px);
+            border-radius: root.is-compact ? 8px : Theme.radius-card;
+            background: root.resolved-card-bg();
+            border-width: 1px;
+            border-color: Theme.card-border;
+            drop-shadow-blur: root.is-compact ? 4px : 8px;
+            drop-shadow-color: #00000066;
+            clip: true;
+
+            animate background { duration: 180ms; }
+
+            // Drag handle across the card background
+            drag-area := TouchArea {
+                property <length> anchor-x: 0px;
+                property <length> anchor-y: 0px;
+
+                mouse-cursor: root.is-compact ? grab : default;
+
+                pointer-event(event) => {
+                    if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                        self.anchor-x = self.mouse-x;
+                        self.anchor-y = self.mouse-y;
+                    } else if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                        root.drag-ended();
+                    }
+                }
+                moved => {
+                    if self.pressed {
+                        root.drag-window(self.mouse-x - self.anchor-x, self.mouse-y - self.anchor-y);
+                    }
+                }
+            }
+
+            // Compact top-docked mode
+            if root.is-compact: HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 1;
+
+                    Rectangle {
+                        height: 16px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 4px;
+                        background: #38bdf826;
+
+                        HorizontalLayout {
+                            padding-left: 5px;
+                            padding-right: 5px;
+                            Text {
+                                text: root.compact-tag();
+                                color: Theme.accent;
+                                font-size: 8.5px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.compact-summary();
+                        color: Theme.text-primary;
+                        font-size: Theme.font-xs;
+                        font-weight: 600;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: "⋮⋮";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    vertical-alignment: center;
+                }
+            }
+
+            if !root.is-compact: VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 10px;
+                padding-bottom: 10px;
+                spacing: 6px;
+
+                // Header
+                HorizontalLayout {
+                    height: 22px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+
+                        Image {
+                            source: @image-url("../../assets/icons/widget-icon-32.png");
+                            width: 14px;
+                            height: 14px;
+                            y: (parent.height - self.height) / 2;
+                        }
+
+                        Text {
+                            text: root.settings-open ? "SETTINGS" : root.page-title(root.current-page);
+                            color: Theme.text-muted;
+                            font-size: Theme.font-xs;
+                            font-weight: 700;
+                            letter-spacing: 1.2px;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 2px;
+
+                        MinimizeButton {
+                            clicked => { root.minimize-window(); }
+                        }
+
+                        SettingsButton {
+                            open: root.settings-open;
+                            clicked => {
+                                root.settings-open = !root.settings-open;
+                                root.settings-toggled(root.settings-open);
+                            }
+                        }
+
+                        ExitButton {
+                            clicked => { root.exit-app(); }
+                        }
+                    }
+                }
+
+                // Main content area
+                Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+
+                    // Carousel pages
+                    if !root.settings-open: Rectangle {
+                        width: 100%;
+                        height: 100%;
+
+                        StoragePage {
+                            width: parent.width;
+                            height: parent.height;
+                            drives: root.drives;
+                            disk-activity: root.disk-activity;
+                            expanded-drive <=> root.expanded-drive;
+                            expanded-entries: root.expanded-entries;
+                            toggle-drive(d) => { root.toggle-drive(d); }
+                            open-entry(name, is-dir) => { root.open-drive-entry(root.expanded-drive, name, is-dir); }
+                            x: root.current-page == 0 ? 0px : -24px;
+                            opacity: root.current-page == 0 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        PerformancePage {
+                            width: parent.width;
+                            height: parent.height;
+                            cpu-label: root.cpu-label;
+                            per-core: root.per-core;
+                            ram-label: root.ram-label;
+                            ram-percent: root.ram-percent;
+                            gpu-label: root.gpu-label;
+                            temp-label: root.temp-label;
+                            fps-label: root.fps-label;
+                            top-cpu: root.top-cpu;
+                            top-ram: root.top-ram;
+                            end-task(pid) => { root.end-task(pid); }
+                            x: root.current-page == 1 ? 0px : -24px;
+                            opacity: root.current-page == 1 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        AppUsagePage {
+                            width: parent.width;
+                            height: parent.height;
+                            today-apps: root.today-apps;
+                            week-apps: root.week-apps;
+                            x: root.current-page == 2 ? 0px : -24px;
+                            opacity: root.current-page == 2 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        NetworkPage {
+                            width: parent.width;
+                            height: parent.height;
+                            download-label: root.download-label;
+                            upload-label: root.upload-label;
+                            history: root.net-history;
+                            ping-label: root.ping-label;
+                            x: root.current-page == 3 ? 0px : -24px;
+                            opacity: root.current-page == 3 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        DevicePage {
+                            width: parent.width;
+                            height: parent.height;
+                            uptime-label: root.uptime-label;
+                            last-boot-label: root.last-boot-label;
+                            has-battery: root.has-battery;
+                            battery-percent: root.battery-percent;
+                            battery-label: root.battery-label;
+                            battery-detail: root.battery-detail;
+                            x: root.current-page == 4 ? 0px : -24px;
+                            opacity: root.current-page == 4 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        SystemInfoPage {
+                            width: parent.width;
+                            height: parent.height;
+                            model: root.sys-model;
+                            os-label: root.sys-os;
+                            cpu-name: root.sys-cpu-name;
+                            cpu-detail: root.sys-cpu-detail;
+                            ram-detail: root.sys-ram-detail;
+                            gpu-detail: root.sys-gpu-detail;
+                            arch-host: root.sys-arch-host;
+                            x: root.current-page == 5 ? 0px : -24px;
+                            opacity: root.current-page == 5 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        NotificationsPage {
+                            width: parent.width;
+                            height: parent.height;
+                            count: root.notif-count;
+                            items: root.notif-items;
+                            status-note: root.notif-status-note;
+                            clear-notifications => { root.clear-notifications(); }
+                            x: root.current-page == 6 ? 0px : -24px;
+                            opacity: root.current-page == 6 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        MusicPage {
+                            width: parent.width;
+                            height: parent.height;
+                            sources: root.music-sources;
+                            selected-source: root.music-selected-source;
+                            title: root.music-title;
+                            artist: root.music-artist;
+                            source-label: root.music-source-label;
+                            is-playing: root.music-is-playing;
+                            has-session: root.music-has-session;
+                            select-source(s) => { root.music-select-source(s); }
+                            media-previous => { root.music-previous(); }
+                            media-play-pause => { root.music-play-pause(); }
+                            media-next => { root.music-next(); }
+                            x: root.current-page == 7 ? 0px : -24px;
+                            opacity: root.current-page == 7 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+
+                        TabsPage {
+                            width: parent.width;
+                            height: parent.height;
+                            tabs: root.tab-cards;
+                            open-tab(slot) => { root.open-tab-slot(slot); }
+                            close-tab(slot) => { root.close-open-app(slot); }
+                            reorder-tab(from, to) => { root.reorder-tab(from, to); }
+                            x: root.current-page == 8 ? 0px : -24px;
+                            opacity: root.current-page == 8 ? 1.0 : 0.0;
+                            visible: self.opacity > 0.01;
+                            animate x, opacity { duration: 220ms; easing: ease-out; }
+                        }
+                    }
+
+                    // Settings page
+                    if root.settings-open: SettingsPage {
+                        width: parent.width;
+                        height: parent.height;
+                        auto-rotate <=> root.auto-rotate;
+                        rotation-interval-secs <=> root.rotation-interval-secs;
+                        pause-on-hover <=> root.pause-on-hover;
+                        always-on-top <=> root.is-always-on-top;
+                        click-through <=> root.click-through;
+                        card-opacity <=> root.card-opacity;
+                        theme-id <=> root.theme-id;
+                        theme-label: root.theme-label;
+                        low-disk-threshold <=> root.low-disk-threshold;
+                        refresh-interval-ms <=> root.refresh-interval-ms;
+                        idle-timeout-secs <=> root.idle-timeout-secs;
+                        start-with-os <=> root.start-with-os;
+                        ping-enabled <=> root.ping-enabled;
+                        ping-host <=> root.ping-host;
+                        pages: root.page-configs;
+
+                        auto-rotate-changed(v) => { root.auto-rotate-changed(v); }
+                        rotation-interval-changed(v) => { root.rotation-interval-changed(v); }
+                        pause-on-hover-changed(v) => { root.pause-on-hover-changed(v); }
+                        always-on-top-changed(v) => { root.always-on-top-changed(v); }
+                        click-through-changed(v) => { root.click-through-changed(v); }
+                        card-opacity-changed(v) => { root.card-opacity-changed(v); }
+                        theme-selected(t) => { root.theme-selected(t); }
+                        low-disk-threshold-changed(v) => { root.low-disk-threshold-changed(v); }
+                        refresh-interval-changed(v) => { root.refresh-interval-changed(v); }
+                        idle-timeout-changed(v) => { root.idle-timeout-changed(v); }
+                        start-with-os-changed(v) => { root.start-with-os-changed(v); }
+                        ping-enabled-changed(v) => { root.ping-enabled-changed(v); }
+                        ping-host-changed(v) => { root.ping-host-changed(v); }
+                        toggle-page(i) => { root.toggle-page(i); }
+                        move-page(i, d) => { root.move-page(i, d); }
+                    }
+                }
+
+                // Footer navigation (hidden in Settings)
+                if !root.settings-open: HorizontalLayout {
+                    height: 22px;
+                    alignment: space-between;
+
+                    IconButton {
+                        label: "<";
+                        accessible-name: "Previous page";
+                        clicked => { root.prev-page(); }
+                    }
+
+                    PageNavIcons {
+                        current-slot: root.active-slot;
+                        page-indices: root.active-page-indices;
+                        labels: root.active-page-labels;
+                        notification-count: root.notif-count;
+                        select-page(idx) => {
+                            root.active-slot = idx;
+                        }
+                    }
+
+                    IconButton {
+                        label: ">";
+                        accessible-name: "Next page";
+                        clicked => { root.next-page(); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,61 @@
+import { Theme } from "theme.slint";
+
+component SpecRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    height: 22px;
+    border-radius: 5px;
+    background: Theme.surface;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+        alignment: space-between;
+
+        Text {
+            text: root.label;
+            color: Theme.text-muted;
+            font-size: Theme.font-xs;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.value;
+            color: Theme.text-primary;
+            font-size: Theme.font-xs;
+            font-weight: 600;
+            overflow: elide;
+            horizontal-alignment: right;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component SystemInfoPage inherits Flickable {
+    in property <string> model: "Unknown";
+    in property <string> os-label: "Unknown";
+    in property <string> cpu-name: "Unknown";
+    in property <string> cpu-detail: "";
+    in property <string> ram-detail: "";
+    in property <string> gpu-detail: "N/A";
+    in property <string> arch-host: "";
+
+    content-height: info-col.preferred-height;
+
+    info-col := VerticalLayout {
+        width: parent.width;
+        spacing: 4px;
+
+        SpecRow { label: "MODEL"; value: root.model; }
+        SpecRow { label: "OS"; value: root.os-label; }
+        SpecRow { label: "CPU"; value: root.cpu-name; }
+        SpecRow { label: "CORES"; value: root.cpu-detail; }
+        SpecRow { label: "RAM"; value: root.ram-detail; }
+        SpecRow { label: "GPU"; value: root.gpu-detail; }
+        SpecRow { label: "HOST"; value: root.arch-host; }
+    }
+}

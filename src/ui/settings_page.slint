@@ -1,0 +1,559 @@
+import { Theme } from "theme.slint";
+
+export struct PageConfigItem {
+    id: string,
+    label: string,
+    enabled: bool,
+}
+
+component SettingToggleRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    callback toggled(bool);
+
+    height: 24px;
+    border-radius: 5px;
+    background: Theme.surface;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        alignment: space-between;
+
+        Text {
+            text: root.label;
+            color: Theme.text-primary;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            width: 30px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 8px;
+            background: root.checked ? Theme.accent : #ffffff29;
+            accessible-role: checkbox;
+            accessible-label: root.label;
+            accessible-checked: root.checked;
+
+            animate background { duration: 150ms; }
+
+            Rectangle {
+                width: 12px;
+                height: 12px;
+                y: 2px;
+                x: root.checked ? 16px : 2px;
+                border-radius: 6px;
+                background: #ffffff;
+
+                animate x { duration: 150ms; easing: ease-out; }
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.toggled(!root.checked);
+                }
+            }
+        }
+    }
+}
+
+component SettingStepperRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value-text;
+    callback decrement();
+    callback increment();
+
+    height: 24px;
+    border-radius: 5px;
+    background: Theme.surface;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 6px;
+        alignment: space-between;
+
+        Text {
+            text: root.label;
+            color: Theme.text-primary;
+            font-size: Theme.font-sm;
+            vertical-alignment: center;
+        }
+
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: center;
+
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: minus-touch.has-hover ? Theme.surface-hover : #ffffff14;
+                accessible-role: button;
+                accessible-label: "Decrease " + root.label;
+
+                Text {
+                    text: "-";
+                    color: Theme.text-primary;
+                    font-size: Theme.font-sm;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                minus-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.decrement(); }
+                }
+            }
+
+            Text {
+                text: root.value-text;
+                color: Theme.text-muted;
+                font-size: Theme.font-sm;
+                vertical-alignment: center;
+                min-width: 38px;
+                horizontal-alignment: center;
+            }
+
+            Rectangle {
+                width: 18px;
+                height: 18px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: plus-touch.has-hover ? Theme.surface-hover : #ffffff14;
+                accessible-role: button;
+                accessible-label: "Increase " + root.label;
+
+                Text {
+                    text: "+";
+                    color: Theme.text-primary;
+                    font-size: Theme.font-sm;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                plus-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.increment(); }
+                }
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits Flickable {
+    in-out property <bool> auto-rotate: true;
+    in-out property <int> rotation-interval-secs: 8;
+    in-out property <bool> pause-on-hover: true;
+    in-out property <bool> always-on-top: true;
+    in-out property <bool> click-through: false;
+    in-out property <float> card-opacity: 0.82;
+    in-out property <string> theme-id: "translucent_dark";
+    in property <string> theme-label: "Translucent Dark";
+    in-out property <int> low-disk-threshold: 15;
+    in-out property <int> refresh-interval-ms: 2000;
+    in-out property <int> idle-timeout-secs: 300;
+    in-out property <bool> start-with-os: false;
+    in-out property <bool> ping-enabled: false;
+    in-out property <string> ping-host: "1.1.1.1";
+    in property <[PageConfigItem]> pages: [];
+
+    callback auto-rotate-changed(bool);
+    callback rotation-interval-changed(int);
+    callback pause-on-hover-changed(bool);
+    callback always-on-top-changed(bool);
+    callback click-through-changed(bool);
+    callback card-opacity-changed(float);
+    callback theme-selected(string);
+    callback low-disk-threshold-changed(int);
+    callback refresh-interval-changed(int);
+    callback idle-timeout-changed(int);
+    callback start-with-os-changed(bool);
+    callback ping-enabled-changed(bool);
+    callback ping-host-changed(string);
+    callback toggle-page(int);
+    callback move-page(int, int);
+
+    content-height: content.preferred-height;
+
+    content := VerticalLayout {
+        width: parent.width;
+        spacing: 5px;
+
+        SettingToggleRow {
+            label: "Auto-rotate carousel";
+            checked: root.auto-rotate;
+            toggled(v) => {
+                root.auto-rotate = v;
+                root.auto-rotate-changed(v);
+            }
+        }
+
+        SettingStepperRow {
+            label: "Rotation interval";
+            value-text: root.rotation-interval-secs + "s";
+            decrement => {
+                if root.rotation-interval-secs > 2 {
+                    root.rotation-interval-secs -= 1;
+                    root.rotation-interval-changed(root.rotation-interval-secs);
+                }
+            }
+            increment => {
+                if root.rotation-interval-secs < 60 {
+                    root.rotation-interval-secs += 1;
+                    root.rotation-interval-changed(root.rotation-interval-secs);
+                }
+            }
+        }
+
+        SettingToggleRow {
+            label: "Pause on hover";
+            checked: root.pause-on-hover;
+            toggled(v) => {
+                root.pause-on-hover = v;
+                root.pause-on-hover-changed(v);
+            }
+        }
+
+        SettingToggleRow {
+            label: "Always on top";
+            checked: root.always-on-top;
+            toggled(v) => {
+                root.always-on-top = v;
+                root.always-on-top-changed(v);
+            }
+        }
+
+        SettingToggleRow {
+            label: "Click-through (tray icon to exit)";
+            checked: root.click-through;
+            toggled(v) => {
+                root.click-through = v;
+                root.click-through-changed(v);
+            }
+        }
+
+        SettingStepperRow {
+            label: "Card opacity";
+            value-text: Math.round(root.card-opacity * 100) + "%";
+            decrement => {
+                if root.card-opacity > 0.40 {
+                    root.card-opacity -= 0.05;
+                    root.card-opacity-changed(root.card-opacity);
+                }
+            }
+            increment => {
+                if root.card-opacity < 0.98 {
+                    root.card-opacity += 0.05;
+                    root.card-opacity-changed(root.card-opacity);
+                }
+            }
+        }
+
+        Rectangle {
+            height: 26px;
+            border-radius: 5px;
+            background: Theme.surface;
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 6px;
+                alignment: space-between;
+
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: "Theme: " + root.theme-label;
+                        color: Theme.text-primary;
+                        font-size: Theme.font-xs;
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+                    alignment: center;
+
+                    for preset in [
+                        { id: "translucent_dark", swatch: #121620cc, name: "Translucent Dark" },
+                        { id: "solid_slate", swatch: #1e293b, name: "Solid Slate" },
+                        { id: "solid_obsidian", swatch: #09090b, name: "Solid Obsidian" },
+                        { id: "solid_midnight", swatch: #0f172a, name: "Solid Midnight" },
+                        { id: "solid_forest", swatch: #0d1f1a, name: "Solid Forest" },
+                        { id: "solid_burgundy", swatch: #231118, name: "Solid Burgundy" },
+                    ]: Rectangle {
+                        width: 14px;
+                        height: 14px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 7px;
+                        background: preset.swatch;
+                        border-width: root.theme-id == preset.id ? 2px : 1px;
+                        border-color: root.theme-id == preset.id ? Theme.accent : #ffffff44;
+                        accessible-role: button;
+                        accessible-label: "Select " + preset.name + " theme";
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.theme-id = preset.id;
+                                root.theme-selected(preset.id);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingStepperRow {
+            label: "Low disk alert";
+            value-text: root.low-disk-threshold + "%";
+            decrement => {
+                if root.low-disk-threshold > 5 {
+                    root.low-disk-threshold -= 5;
+                    root.low-disk-threshold-changed(root.low-disk-threshold);
+                }
+            }
+            increment => {
+                if root.low-disk-threshold < 50 {
+                    root.low-disk-threshold += 5;
+                    root.low-disk-threshold-changed(root.low-disk-threshold);
+                }
+            }
+        }
+
+        SettingStepperRow {
+            label: "Refresh rate";
+            value-text: (root.refresh-interval-ms / 1000) + "s";
+            decrement => {
+                if root.refresh-interval-ms > 1000 {
+                    root.refresh-interval-ms -= 1000;
+                    root.refresh-interval-changed(root.refresh-interval-ms);
+                }
+            }
+            increment => {
+                if root.refresh-interval-ms < 10000 {
+                    root.refresh-interval-ms += 1000;
+                    root.refresh-interval-changed(root.refresh-interval-ms);
+                }
+            }
+        }
+
+        SettingStepperRow {
+            label: "Idle stop";
+            value-text: Math.round(root.idle-timeout-secs / 60) + "m";
+            decrement => {
+                if root.idle-timeout-secs > 60 {
+                    root.idle-timeout-secs -= 60;
+                    root.idle-timeout-changed(root.idle-timeout-secs);
+                }
+            }
+            increment => {
+                if root.idle-timeout-secs < 1800 {
+                    root.idle-timeout-secs += 60;
+                    root.idle-timeout-changed(root.idle-timeout-secs);
+                }
+            }
+        }
+
+        SettingToggleRow {
+            label: "Start with OS";
+            checked: root.start-with-os;
+            toggled(v) => {
+                root.start-with-os = v;
+                root.start-with-os-changed(v);
+            }
+        }
+
+        SettingToggleRow {
+            label: "Network ping";
+            checked: root.ping-enabled;
+            toggled(v) => {
+                root.ping-enabled = v;
+                root.ping-enabled-changed(v);
+            }
+        }
+
+        Rectangle {
+            height: 24px;
+            border-radius: 5px;
+            background: Theme.surface;
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                alignment: space-between;
+
+                Text {
+                    text: "Ping host";
+                    color: Theme.text-primary;
+                    font-size: Theme.font-sm;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    width: 130px;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 4px;
+                    background: #0f172a99;
+                    border-width: 1px;
+                    border-color: host-input.has-focus ? Theme.accent : #ffffff1f;
+
+                    host-input := TextInput {
+                        x: 6px;
+                        width: parent.width - 12px;
+                        height: parent.height;
+                        text <=> root.ping-host;
+                        color: Theme.text-primary;
+                        font-size: Theme.font-xs;
+                        vertical-alignment: center;
+                        single-line: true;
+                        accessible-label: "Ping host";
+                        accepted => {
+                            root.ping-host-changed(self.text);
+                        }
+                        edited => {
+                            root.ping-host-changed(self.text);
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            background: Theme.surface;
+            border-radius: 5px;
+            height: page-list-col.preferred-height + 8px;
+
+            page-list-col := VerticalLayout {
+                padding: 4px;
+                spacing: 3px;
+
+                Text {
+                    text: "PAGES & ORDER";
+                    color: Theme.text-muted;
+                    font-size: 8.5px;
+                    font-weight: 700;
+                }
+
+                for page[idx] in root.pages: HorizontalLayout {
+                    height: 19px;
+                    spacing: 4px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        horizontal-stretch: 1;
+
+                        Rectangle {
+                            width: 14px;
+                            height: 14px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 3px;
+                            background: page.enabled ? Theme.accent : #ffffff1f;
+                            accessible-role: checkbox;
+                            accessible-label: "Show " + page.label + " page";
+                            accessible-checked: page.enabled;
+
+                            Text {
+                                text: page.enabled ? "✓" : "";
+                                color: #0f172a;
+                                font-size: 9px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.toggle-page(idx); }
+                            }
+                        }
+
+                        Text {
+                            text: page.label;
+                            color: page.enabled ? Theme.text-primary : Theme.text-muted;
+                            font-size: Theme.font-xs;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 3px;
+
+                        Rectangle {
+                            width: 18px;
+                            height: 16px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 3px;
+                            background: up-touch.has-hover ? Theme.surface-hover : #ffffff12;
+                            accessible-role: button;
+                            accessible-label: "Move " + page.label + " up";
+
+                            Text {
+                                text: "↑";
+                                color: Theme.text-primary;
+                                font-size: 9px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            up-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.move-page(idx, -1); }
+                            }
+                        }
+
+                        Rectangle {
+                            width: 18px;
+                            height: 16px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 3px;
+                            background: down-touch.has-hover ? Theme.surface-hover : #ffffff12;
+                            accessible-role: button;
+                            accessible-label: "Move " + page.label + " down";
+
+                            Text {
+                                text: "↓";
+                                color: Theme.text-primary;
+                                font-size: 9px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            down-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.move-page(idx, 1); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            background: Theme.surface;
+            border-radius: 5px;
+            height: 36px;
+
+            VerticalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 4px;
+                spacing: 1px;
+
+                Text {
+                    text: "ABOUT";
+                    color: Theme.text-muted;
+                    font-size: 8.5px;
+                    font-weight: 700;
+                }
+                Text {
+                    text: "UI powered by Slint (https://slint.dev) - Royalty-Free License";
+                    color: Theme.text-primary;
+                    font-size: 9px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,103 @@
+import { Theme } from "theme.slint";
+import { UsageBar } from "components.slint";
+
+export component DevicePage inherits VerticalLayout {
+    in property <string> uptime-label: "0m";
+    in property <string> last-boot-label: "Unknown";
+    in property <bool> has-battery: false;
+    in property <float> battery-percent: 0.0;
+    in property <string> battery-label: "0%";
+    in property <string> battery-detail: "";
+
+    spacing: 8px;
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 44px;
+            background: Theme.surface;
+            border-radius: Theme.radius-sm;
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Text {
+                    text: "UPTIME";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.uptime-label;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 44px;
+            background: Theme.surface;
+            border-radius: Theme.radius-sm;
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Text {
+                    text: "LAST BOOT";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.last-boot-label;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-sm;
+                    font-weight: 600;
+                }
+            }
+        }
+    }
+
+    if root.has-battery: Rectangle {
+        background: Theme.surface;
+        border-radius: Theme.radius-sm;
+        height: 54px;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 5px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "BATTERY";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.battery-label;
+                    color: Theme.success;
+                    font-size: Theme.font-sm;
+                    font-weight: 700;
+                }
+            }
+
+            UsageBar {
+                value: root.battery-percent;
+                bar-color: root.battery-percent < 0.2 ? Theme.amber : Theme.success;
+            }
+
+            Text {
+                text: root.battery-detail;
+                color: Theme.text-muted;
+                font-size: Theme.font-xs;
+            }
+        }
+    }
+}

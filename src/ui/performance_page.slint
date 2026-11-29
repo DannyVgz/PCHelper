@@ -1,0 +1,250 @@
+import { Theme } from "theme.slint";
+import { UsageBar, MiniBarGraph } from "components.slint";
+
+export struct ProcessItem {
+    pid: int,
+    name: string,
+    value-label: string,
+}
+
+export component PerformancePage inherits VerticalLayout {
+    in property <string> cpu-label: "0.0%";
+    in property <[float]> per-core: [];
+    in property <string> ram-label: "0 / 0 GB";
+    in property <float> ram-percent: 0.0;
+    in property <string> gpu-label: "N/A";
+    in property <string> temp-label: "";
+    in property <string> fps-label: "-- FPS";
+    in property <[ProcessItem]> top-cpu: [];
+    in property <[ProcessItem]> top-ram: [];
+    in-out property <bool> show-ram-procs: false;
+
+    callback end-task(int);
+
+    spacing: 5px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        height: 44px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                HorizontalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: "CPU";
+                        color: Theme.text-muted;
+                        font-size: Theme.font-xs;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                    if root.temp-label != "": Text {
+                        text: root.temp-label;
+                        color: Theme.amber;
+                        font-size: Theme.font-xs;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: root.cpu-label;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                }
+            }
+
+            MiniBarGraph {
+                height: 22px;
+                values: root.per-core;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "RAM";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.ram-label;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-sm;
+                    font-weight: 600;
+                }
+            }
+
+            UsageBar {
+                value: root.ram-percent;
+            }
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: "GPU";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.gpu-label;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.fps-label;
+                    color: Theme.accent;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        background: Theme.surface;
+        border-radius: Theme.radius-sm;
+        vertical-stretch: 1;
+
+        VerticalLayout {
+            padding: 5px;
+            spacing: 4px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: space-between;
+
+                Text {
+                    text: root.show-ram-procs ? "TOP 5 RAM" : "TOP 5 CPU";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+
+                    Rectangle {
+                        height: 15px;
+                        border-radius: 4px;
+                        background: !root.show-ram-procs ? Theme.accent : #ffffff14;
+                        accessible-role: button;
+                        accessible-label: "Show top 5 processes by CPU";
+
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            Text {
+                                text: "CPU";
+                                color: !root.show-ram-procs ? #0f172a : Theme.text-muted;
+                                font-size: 8.5px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-ram-procs = false; }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 15px;
+                        border-radius: 4px;
+                        background: root.show-ram-procs ? Theme.accent : #ffffff14;
+                        accessible-role: button;
+                        accessible-label: "Show top 5 processes by RAM";
+
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            Text {
+                                text: "RAM";
+                                color: root.show-ram-procs ? #0f172a : Theme.text-muted;
+                                font-size: 8.5px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.show-ram-procs = true; }
+                        }
+                    }
+                }
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: proc-col.preferred-height;
+
+                proc-col := VerticalLayout {
+                    width: parent.width;
+                    spacing: 2px;
+
+                    for proc in (root.show-ram-procs ? root.top-ram : root.top-cpu): HorizontalLayout {
+                        spacing: 6px;
+
+                        Text {
+                            text: proc.name;
+                            color: Theme.text-primary;
+                            font-size: Theme.font-xs;
+                            overflow: elide;
+                            min-width: 0px;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+
+                        Text {
+                            text: proc.value-label;
+                            color: Theme.text-muted;
+                            font-size: Theme.font-xs;
+                            font-weight: 600;
+                            width: 48px;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+
+                        if proc.pid > 0: Rectangle {
+                            width: 24px;
+                            height: 13px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 3px;
+                            background: end-touch.has-hover ? #ef444455 : #ffffff14;
+                            accessible-role: button;
+                            accessible-label: "End task " + proc.name;
+
+                            Text {
+                                text: "End";
+                                color: end-touch.has-hover ? #fecaca : Theme.text-muted;
+                                font-size: 7.5px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            end-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.end-task(proc.pid); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

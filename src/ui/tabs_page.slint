@@ -1,0 +1,299 @@
+import { Theme } from "theme.slint";
+
+export struct TabCardItem {
+    app-name: string,
+    title: string,
+    preview: image,
+    has-preview: bool,
+}
+
+export component TabsPage inherits VerticalLayout {
+    in property <[TabCardItem]> tabs: [];
+    in-out property <int> pending-tap-idx: -1;
+    in-out property <int> dragging-idx: -1;
+    in-out property <int> hover-target-idx: -1;
+    in-out property <length> pointer-x: 0px;
+    in-out property <length> pointer-y: 0px;
+
+    callback open-tab(int);
+    callback close-tab(int);
+    callback reorder-tab(int, int);
+
+    spacing: 4px;
+
+    // Distinguishes a single click (open app) from a quick double-tap (rearrange mode)
+    tap-timer := Timer {
+        interval: 260ms;
+        running: root.pending-tap-idx >= 0 && root.dragging-idx < 0;
+        triggered => {
+            if root.pending-tap-idx >= 0 {
+                root.open-tab(root.pending-tap-idx);
+            }
+            root.pending-tap-idx = -1;
+        }
+    }
+
+    Text {
+        text: root.dragging-idx >= 0
+            ? "Rearranging — move to target slot and click to drop"
+            : "Click to switch  |  Double-click card to rearrange";
+        color: root.dragging-idx >= 0 ? Theme.accent : Theme.text-muted;
+        font-size: 8.5px;
+        font-weight: root.dragging-idx >= 0 ? 700 : 500;
+    }
+
+    if root.tabs.length == 0: Text {
+        text: "No open desktop windows detected";
+        color: Theme.text-muted;
+        font-size: Theme.font-sm;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        vertical-stretch: 1;
+    }
+
+    if root.tabs.length > 0: grid-area := Flickable {
+        vertical-stretch: 1;
+        interactive: root.dragging-idx < 0;
+        content-height: (Math.ceil(root.tabs.length / 3.0)) * 64px;
+
+        property <length> col-gap: 4px;
+        property <length> row-gap: 4px;
+        property <length> card-w: (self.width - 2 * col-gap) / 3;
+        property <length> card-h: 60px;
+
+        // Destination slot outline shown while rearranging
+        if root.dragging-idx >= 0 && root.hover-target-idx >= 0: Rectangle {
+            x: Math.mod(root.hover-target-idx, 3) * (grid-area.card-w + grid-area.col-gap);
+            y: Math.floor(root.hover-target-idx / 3) * (grid-area.card-h + grid-area.row-gap);
+            width: grid-area.card-w;
+            height: grid-area.card-h;
+            border-radius: Theme.radius-sm;
+            background: #38bdf818;
+            border-width: 2px;
+            border-color: Theme.accent;
+
+            animate x, y { duration: 120ms; easing: ease-out; }
+        }
+
+        // Non-dragging cards (shift smoothly out of the way)
+        for tab[idx] in root.tabs: Rectangle {
+            property <int> display-idx: root.dragging-idx < 0 || root.hover-target-idx < 0
+                ? idx
+                : (root.dragging-idx < root.hover-target-idx
+                    ? (idx > root.dragging-idx && idx <= root.hover-target-idx ? idx - 1 : idx)
+                    : (idx >= root.hover-target-idx && idx < root.dragging-idx ? idx + 1 : idx));
+            property <int> grid-col: Math.mod(display-idx, 3);
+            property <int> grid-row: Math.floor(display-idx / 3);
+
+            x: grid-col * (grid-area.card-w + grid-area.col-gap);
+            y: grid-row * (grid-area.card-h + grid-area.row-gap);
+            width: grid-area.card-w;
+            height: grid-area.card-h;
+            border-radius: Theme.radius-sm;
+            background: card-touch.has-hover ? Theme.surface-hover : Theme.surface;
+            border-width: 1px;
+            border-color: #ffffff18;
+            opacity: root.dragging-idx == idx ? 0.0 : 1.0;
+            clip: true;
+
+            accessible-role: button;
+            accessible-label: "Switch to " + tab.app-name;
+
+            animate x, y { duration: 160ms; easing: ease-out; }
+            animate background, border-color { duration: 120ms; }
+
+            VerticalLayout {
+                padding: 3px;
+                spacing: 2px;
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: 3px;
+                    background: #0b0f19;
+                    clip: true;
+
+                    if tab.has-preview: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: tab.preview;
+                        image-fit: cover;
+                    }
+
+                    if !tab.has-preview: Text {
+                        text: "Minimized";
+                        color: Theme.text-muted;
+                        font-size: 8px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 13px;
+                    spacing: 3px;
+                    padding-left: 2px;
+                    padding-right: 2px;
+
+                    Rectangle {
+                        width: 5px;
+                        height: 5px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 2.5px;
+                        background: tab.has-preview ? Theme.success : Theme.text-muted;
+                    }
+
+                    Text {
+                        text: tab.app-name;
+                        color: Theme.text-primary;
+                        font-size: 8.5px;
+                        font-weight: 700;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            card-touch := TouchArea {
+                mouse-cursor: pointer;
+
+                clicked => {
+                    if root.pending-tap-idx == idx {
+                        // Second tap within 260ms -> activate rearrange mode
+                        root.pending-tap-idx = -1;
+                        root.dragging-idx = idx;
+                        root.hover-target-idx = idx;
+                        root.pointer-x = parent.x + grid-area.card-w / 2;
+                        root.pointer-y = parent.y + grid-area.card-h / 2;
+                    } else {
+                        root.pending-tap-idx = idx;
+                    }
+                }
+            }
+
+            // Close app button on top-right of card
+            if root.dragging-idx < 0: Rectangle {
+                x: parent.width - self.width - 4px;
+                y: 4px;
+                width: 14px;
+                height: 14px;
+                border-radius: 4px;
+                background: close-touch.has-hover ? #ef4444cc : #0f172abb;
+                accessible-role: button;
+                accessible-label: "Close " + tab.app-name;
+
+                Text {
+                    text: "×";
+                    color: close-touch.has-hover ? #ffffff : Theme.text-muted;
+                    font-size: 9.5px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                close-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.pending-tap-idx = -1;
+                        root.close-tab(idx);
+                    }
+                }
+            }
+        }
+
+        // Full-grid overlay active only during rearrange mode: tracks cursor & drops on click
+        if root.dragging-idx >= 0: TouchArea {
+            width: parent.width;
+            height: max(parent.height, grid-area.content-height);
+            mouse-cursor: grabbing;
+
+            moved => {
+                root.pointer-x = self.mouse-x;
+                root.pointer-y = self.mouse-y;
+                root.hover-target-idx = clamp(
+                    max(0, Math.floor(self.mouse-y / (grid-area.card-h + grid-area.row-gap))) * 3
+                    + clamp(Math.floor(self.mouse-x / (grid-area.card-w + grid-area.col-gap)), 0, 2),
+                    0,
+                    max(0, root.tabs.length - 1)
+                );
+            }
+
+            clicked => {
+                if root.hover-target-idx >= 0 && root.hover-target-idx != root.dragging-idx {
+                    root.reorder-tab(root.dragging-idx, root.hover-target-idx);
+                }
+                root.dragging-idx = -1;
+                root.hover-target-idx = -1;
+            }
+        }
+
+        // Floating dragged card rendered on top of all other cards
+        if root.dragging-idx >= 0 && root.dragging-idx < root.tabs.length: Rectangle {
+            property <TabCardItem> dragged: root.tabs[root.dragging-idx];
+
+            x: clamp(root.pointer-x - (grid-area.card-w + 4px) / 2, 0px, grid-area.width - (grid-area.card-w + 4px));
+            y: clamp(root.pointer-y - (grid-area.card-h + 4px) / 2, 0px, max(0px, grid-area.height - (grid-area.card-h + 4px)));
+            width: grid-area.card-w + 4px;
+            height: grid-area.card-h + 4px;
+            border-radius: Theme.radius-sm;
+            background: #1e293bee;
+            border-width: 2px;
+            border-color: Theme.accent;
+            drop-shadow-blur: 10px;
+            drop-shadow-color: #38bdf888;
+            clip: true;
+
+            VerticalLayout {
+                padding: 3px;
+                spacing: 2px;
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: 3px;
+                    background: #0b0f19;
+                    clip: true;
+
+                    if dragged.has-preview: Image {
+                        width: 100%;
+                        height: 100%;
+                        source: dragged.preview;
+                        image-fit: cover;
+                    }
+
+                    if !dragged.has-preview: Text {
+                        text: "Minimized";
+                        color: Theme.text-muted;
+                        font-size: 8px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 13px;
+                    spacing: 3px;
+                    padding-left: 2px;
+                    padding-right: 2px;
+
+                    Rectangle {
+                        width: 5px;
+                        height: 5px;
+                        y: (parent.height - self.height) / 2;
+                        border-radius: 2.5px;
+                        background: Theme.accent;
+                    }
+
+                    Text {
+                        text: dragged.app-name;
+                        color: Theme.accent;
+                        font-size: 8.5px;
+                        font-weight: 700;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}

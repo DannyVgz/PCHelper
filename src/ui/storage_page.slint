@@ -1,0 +1,216 @@
+import { Theme } from "theme.slint";
+import { UsageBar } from "components.slint";
+
+export struct DriveItem {
+    name: string,
+    used-label: string,
+    percent: float,
+    low-space: bool,
+}
+
+export struct DriveEntryItem {
+    name: string,
+    is-dir: bool,
+    size-label: string,
+}
+
+export component StoragePage inherits VerticalLayout {
+    in property <[DriveItem]> drives: [];
+    in property <string> disk-activity: "Read 0 B/s  |  Write 0 B/s";
+    in-out property <string> expanded-drive: "";
+    in property <[DriveEntryItem]> expanded-entries: [];
+
+    callback toggle-drive(string);
+    callback open-entry(string, bool);
+
+    spacing: 6px;
+
+    Flickable {
+        vertical-stretch: 1;
+        content-height: drives-col.preferred-height;
+
+        drives-col := VerticalLayout {
+            width: parent.width;
+            spacing: 6px;
+
+            for drive in root.drives: VerticalLayout {
+                spacing: 3px;
+
+                Rectangle {
+                    height: drive-row-content.preferred-height;
+                    border-radius: 4px;
+                    background: row-touch.has-hover ? #ffffff0d : transparent;
+
+                    row-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.toggle-drive(drive.name);
+                        }
+                    }
+
+                    drive-row-content := VerticalLayout {
+                        spacing: 3px;
+                        padding-top: 2px;
+                        padding-bottom: 2px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                spacing: 5px;
+                                alignment: start;
+
+                                Text {
+                                    text: root.expanded-drive == drive.name ? "▾" : "▸";
+                                    color: Theme.text-muted;
+                                    font-size: Theme.font-xs;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    text: drive.name;
+                                    color: Theme.text-primary;
+                                    font-size: Theme.font-md;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+
+                                if drive.low-space: Rectangle {
+                                    background: Theme.amber-bg;
+                                    border-radius: 4px;
+                                    height: 15px;
+
+                                    HorizontalLayout {
+                                        padding-left: 5px;
+                                        padding-right: 5px;
+                                        Text {
+                                            text: "LOW SPACE";
+                                            color: Theme.amber;
+                                            font-size: 8.5px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: drive.used-label;
+                                color: drive.low-space ? Theme.amber : Theme.text-muted;
+                                font-size: Theme.font-sm;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        UsageBar {
+                            value: drive.percent;
+                            warning: drive.low-space;
+                        }
+                    }
+                }
+
+                // Accordion contents for the expanded drive
+                if root.expanded-drive == drive.name: Rectangle {
+                    background: Theme.surface;
+                    border-radius: Theme.radius-sm;
+                    height: min(74px, max(22px, entries-col.preferred-height + 8px));
+
+                    Flickable {
+                        x: 6px;
+                        y: 4px;
+                        width: parent.width - 12px;
+                        height: parent.height - 8px;
+                        content-height: entries-col.preferred-height;
+
+                        entries-col := VerticalLayout {
+                            width: parent.width;
+                            spacing: 2px;
+
+                            if root.expanded-entries.length == 0: Text {
+                                text: "Empty or inaccessible";
+                                color: Theme.text-muted;
+                                font-size: Theme.font-xs;
+                            }
+
+                            for entry in root.expanded-entries: Rectangle {
+                                height: 16px;
+                                border-radius: 3px;
+                                background: entry-touch.has-hover ? #ffffff18 : transparent;
+
+                                entry-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        root.open-entry(entry.name, entry.is-dir);
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 3px;
+                                    padding-right: 3px;
+                                    alignment: space-between;
+                                    spacing: 6px;
+
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        horizontal-stretch: 1;
+
+                                        Text {
+                                            text: entry.is-dir ? "[D]" : "[F]";
+                                            color: entry.is-dir ? Theme.accent : Theme.text-muted;
+                                            font-size: 8.5px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+
+                                        Text {
+                                            text: entry.name;
+                                            color: Theme.text-primary;
+                                            font-size: Theme.font-xs;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: entry.size-label;
+                                        color: Theme.text-muted;
+                                        font-size: 8.5px;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        height: 22px;
+        background: Theme.surface;
+        border-radius: Theme.radius-sm;
+
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            alignment: space-between;
+
+            Text {
+                text: "DISK I/O";
+                color: Theme.text-muted;
+                font-size: Theme.font-xs;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            Text {
+                text: root.disk-activity;
+                color: Theme.text-primary;
+                font-size: Theme.font-sm;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

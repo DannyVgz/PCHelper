@@ -1,0 +1,323 @@
+import { Theme } from "theme.slint";
+
+export component UsageBar inherits Rectangle {
+    in property <float> value: 0.0; // 0.0..=1.0
+    in property <bool> warning: false;
+    in property <color> bar-color: root.warning ? Theme.amber : Theme.accent;
+
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.track-bg;
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: parent.height;
+        width: parent.width * clamp(root.value, 0.0, 1.0);
+        border-radius: parent.border-radius;
+        background: root.bar-color;
+
+        animate width {
+            duration: 240ms;
+            easing: ease-out;
+        }
+        animate background {
+            duration: 180ms;
+        }
+    }
+}
+
+export component MiniBarGraph inherits Rectangle {
+    in property <[float]> values: [];
+    in property <color> bar-color: Theme.accent;
+
+    background: Theme.surface;
+    border-radius: Theme.radius-sm;
+    clip: true;
+
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 3px;
+        alignment: stretch;
+
+        for val in root.values: Rectangle {
+            horizontal-stretch: 1;
+            background: transparent;
+
+            Rectangle {
+                x: 0px;
+                width: parent.width;
+                height: max(2px, parent.height * clamp(val, 0.0, 1.0));
+                y: parent.height - self.height;
+                border-radius: 2px;
+                background: val > 0.85 ? Theme.amber : root.bar-color;
+
+                animate height {
+                    duration: 200ms;
+                    easing: ease-out;
+                }
+            }
+        }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <string> label;
+    in property <string> accessible-name;
+    in property <bool> active: false;
+    callback clicked();
+
+    width: 24px;
+    height: 22px;
+    border-radius: 6px;
+    background: touch.pressed ? #ffffff2e : (touch.has-hover || root.active ? Theme.surface-hover : transparent);
+
+    accessible-role: button;
+    accessible-label: root.accessible-name;
+
+    animate background {
+        duration: 120ms;
+    }
+
+    Text {
+        text: root.label;
+        color: touch.has-hover || root.active ? Theme.text-primary : Theme.text-muted;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component SettingsButton inherits Rectangle {
+    in property <bool> open: false;
+    callback clicked();
+
+    width: 24px;
+    height: 22px;
+    border-radius: 6px;
+    background: touch.pressed ? #ffffff2e : (touch.has-hover || root.open ? Theme.surface-hover : transparent);
+
+    accessible-role: button;
+    accessible-label: root.open ? "Close Settings" : "Open Settings";
+
+    animate background {
+        duration: 120ms;
+    }
+
+    // Gear icon when closed
+    if !root.open: Path {
+        width: 14px;
+        height: 14px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        fill: touch.has-hover ? Theme.text-primary : Theme.text-muted;
+        commands: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z";
+    }
+
+    // Close X icon when open
+    if root.open: Path {
+        width: 13px;
+        height: 13px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: Theme.text-primary;
+        stroke-width: 2.2px;
+        fill: transparent;
+        commands: "M6 6 L18 18 M18 6 L6 18";
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component MinimizeButton inherits Rectangle {
+    callback clicked();
+
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: touch.pressed ? #ffffff2e : (touch.has-hover ? Theme.surface-hover : transparent);
+
+    accessible-role: button;
+    accessible-label: "Minimize to tray";
+
+    animate background {
+        duration: 120ms;
+    }
+
+    Path {
+        width: 12px;
+        height: 12px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: touch.has-hover ? Theme.text-primary : Theme.text-muted;
+        stroke-width: 2.2px;
+        fill: transparent;
+        commands: "M5 16 H19";
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component ExitButton inherits Rectangle {
+    callback clicked();
+
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: touch.pressed ? #ef444466 : (touch.has-hover ? #ef444444 : transparent);
+
+    accessible-role: button;
+    accessible-label: "Exit PCHelper";
+
+    animate background {
+        duration: 120ms;
+    }
+
+    Path {
+        width: 12px;
+        height: 12px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: touch.has-hover ? #fecaca : Theme.text-muted;
+        stroke-width: 2.2px;
+        fill: transparent;
+        commands: "M6 6 L18 18 M18 6 L6 18";
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component PageIcon inherits Path {
+    in property <int> page-id: 0;
+    in property <color> icon-color: Theme.text-muted;
+
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke: root.icon-color;
+    stroke-width: 2px;
+    fill: transparent;
+    commands: page-id == 0
+        // Storage: hard drive
+        ? "M4 6 H20 V18 H4 Z M4 14 H20 M16 16 H17"
+        : page-id == 1
+        // Performance: CPU/activity pulse
+        ? "M3 12 H7 L10 5 L14 19 L17 12 H21"
+        : page-id == 2
+        // App Usage: clock
+        ? "M12 3 A9 9 0 1 1 11.99 3 Z M12 7 V12 L15.5 14"
+        : page-id == 3
+        // Network: upload/download arrows
+        ? "M7 19 V5 M7 5 L3 9 M7 5 L11 9 M17 5 V19 M17 19 L13 15 M17 19 L21 15"
+        : page-id == 4
+        // Device Status: monitor/device
+        ? "M3 5 H21 V16 H3 Z M8 20 H16 M12 16 V20"
+        : page-id == 5
+        // System Info: CPU/hardware chip
+        ? "M7 7 H17 V17 H7 Z M10 3 V7 M14 3 V7 M10 17 V21 M14 17 V21 M3 10 H7 M3 14 H7 M17 10 H21 M17 14 H21"
+        : page-id == 6
+        // Notifications: bell
+        ? "M18 8 A6 6 0 0 0 6 8 C6 15 3 17 3 17 H21 C21 17 18 15 18 8 M13.73 21 A2 2 0 0 1 10.27 21"
+        : page-id == 7
+        // Music: note
+        ? "M9 18 V5 L21 3 V16 M9 18 A3 3 0 1 1 6 15 A3 3 0 0 1 9 18 M21 16 A3 3 0 1 1 18 13 A3 3 0 0 1 21 16"
+        // Tabs: 2x2 miniature cards grid
+        : "M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z";
+}
+
+export component PageNavIcons inherits HorizontalLayout {
+    in property <int> current-slot: 0;
+    in property <[int]> page-indices: [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    in property <[string]> labels: ["Storage", "Performance", "App Usage", "Network", "Device Status", "System Info", "Notifications", "Music", "Tabs"];
+    in property <int> notification-count: 0;
+    callback select-page(int);
+
+    spacing: 5px;
+    alignment: center;
+
+    for page-id[idx] in root.page-indices: Rectangle {
+        property <bool> is-active: idx == root.current-slot;
+
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: icon-touch.has-hover ? #ffffff18 : transparent;
+
+        accessible-role: button;
+        accessible-label: "Go to " + root.labels[idx] + " page";
+
+        PageIcon {
+            page-id: page-id;
+            width: parent.is-active ? 16px : 11px;
+            height: parent.is-active ? 16px : 11px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            icon-color: parent.is-active ? Theme.accent : (icon-touch.has-hover ? Theme.text-primary : Theme.text-muted);
+
+            animate width, height {
+                duration: 180ms;
+                easing: ease-out;
+            }
+        }
+
+        if page-id == 6 && root.notification-count > 0: Rectangle {
+            x: parent.width - self.width - 1px;
+            y: 1px;
+            min-width: 11px;
+            height: 10px;
+            border-radius: 5px;
+            background: Theme.danger;
+
+            HorizontalLayout {
+                padding-left: 2px;
+                padding-right: 2px;
+                Text {
+                    text: root.notification-count > 99 ? "99+" : root.notification-count;
+                    color: #ffffff;
+                    font-size: 7px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        icon-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                root.select-page(idx);
+            }
+        }
+    }
+}

@@ -1,0 +1,181 @@
+import { Theme } from "theme.slint";
+
+export component MusicPage inherits VerticalLayout {
+    in property <[string]> sources: ["Auto"];
+    in property <string> selected-source: "Auto";
+    in property <string> title: "Nothing playing";
+    in property <string> artist: "Play Spotify, browser audio, or a local file";
+    in property <string> source-label: "None";
+    in property <bool> is-playing: false;
+    in property <bool> has-session: false;
+
+    callback select-source(string);
+    callback media-previous();
+    callback media-play-pause();
+    callback media-next();
+
+    spacing: 6px;
+
+    // Source selector chips (Auto, Spotify, Chrome, VLC, etc.)
+    Flickable {
+        height: 22px;
+        content-width: src-row.preferred-width;
+
+        src-row := HorizontalLayout {
+            height: parent.height;
+            spacing: 4px;
+            alignment: start;
+
+            for src in root.sources: Rectangle {
+                height: 20px;
+                border-radius: 5px;
+                background: root.selected-source == src ? Theme.accent : Theme.surface;
+                accessible-role: button;
+                accessible-label: "Select music source " + src;
+
+                HorizontalLayout {
+                    padding-left: 7px;
+                    padding-right: 7px;
+                    Text {
+                        text: src;
+                        color: root.selected-source == src ? #0f172a : Theme.text-muted;
+                        font-size: 9px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.select-source(src);
+                    }
+                }
+            }
+        }
+    }
+
+    // Track info + controls
+    Rectangle {
+        vertical-stretch: 1;
+        background: Theme.surface;
+        border-radius: Theme.radius-sm;
+
+        VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+            alignment: space-between;
+
+            VerticalLayout {
+                spacing: 2px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    spacing: 6px;
+
+                    Text {
+                        text: root.has-session ? (root.is-playing ? "PLAYING" : "PAUSED") : "IDLE";
+                        color: root.is-playing ? Theme.success : Theme.text-muted;
+                        font-size: 8.5px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: root.source-label;
+                        color: Theme.accent;
+                        font-size: 8.5px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: root.title;
+                    color: Theme.text-primary;
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: root.artist;
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    overflow: elide;
+                }
+            }
+
+            if root.has-session: HorizontalLayout {
+                spacing: 8px;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 20px;
+                    border-radius: 5px;
+                    background: prev-touch.has-hover ? Theme.surface-hover : #ffffff14;
+                    accessible-role: button;
+                    accessible-label: "Previous track";
+
+                    Text {
+                        text: "|<";
+                        color: Theme.text-primary;
+                        font-size: 9.5px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    prev-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.media-previous(); }
+                    }
+                }
+
+                Rectangle {
+                    width: 44px;
+                    height: 20px;
+                    border-radius: 5px;
+                    background: play-touch.has-hover ? #7dd3fc : Theme.accent;
+                    accessible-role: button;
+                    accessible-label: root.is-playing ? "Pause" : "Play";
+
+                    Text {
+                        text: root.is-playing ? "II" : "▶";
+                        color: #0f172a;
+                        font-size: 9.5px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    play-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.media-play-pause(); }
+                    }
+                }
+
+                Rectangle {
+                    width: 28px;
+                    height: 20px;
+                    border-radius: 5px;
+                    background: next-touch.has-hover ? Theme.surface-hover : #ffffff14;
+                    accessible-role: button;
+                    accessible-label: "Next track";
+
+                    Text {
+                        text: ">|";
+                        color: Theme.text-primary;
+                        font-size: 9.5px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    next-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.media-next(); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,83 @@
+import { Theme } from "theme.slint";
+import { MiniBarGraph } from "components.slint";
+
+export component NetworkPage inherits VerticalLayout {
+    in property <string> download-label: "0 B/s";
+    in property <string> upload-label: "0 B/s";
+    in property <[float]> history: [];
+    in property <string> ping-label: "Ping: Off";
+
+    spacing: 7px;
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 42px;
+            background: Theme.surface;
+            border-radius: Theme.radius-sm;
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Text {
+                    text: "DOWNLOAD";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.download-label;
+                    color: Theme.accent;
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                }
+            }
+        }
+
+        Rectangle {
+            horizontal-stretch: 1;
+            height: 42px;
+            background: Theme.surface;
+            border-radius: Theme.radius-sm;
+
+            VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Text {
+                    text: "UPLOAD";
+                    color: Theme.text-muted;
+                    font-size: Theme.font-xs;
+                    font-weight: 700;
+                }
+                Text {
+                    text: root.upload-label;
+                    color: Theme.success;
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                }
+            }
+        }
+    }
+
+    MiniBarGraph {
+        height: 38px;
+        values: root.history;
+    }
+
+    HorizontalLayout {
+        alignment: space-between;
+        Text {
+            text: "LATENCY";
+            color: Theme.text-muted;
+            font-size: Theme.font-xs;
+            font-weight: 700;
+        }
+        Text {
+            text: root.ping-label;
+            color: Theme.text-muted;
+            font-size: Theme.font-sm;
+        }
+    }
+}
